@@ -94,6 +94,13 @@ ws.onmessage = (event) => console.log("notification:", event.data);
 
 Note: this endpoint is notification-only. Messages you send (for example `ping`) are consumed by the server but are not echoed back.
 
+How it works (implementation overview):
+
+- A single in-memory `ConnectionManager` is created at app startup and stored on `app.state.ws_manager`.
+- `WS /ws/notifications` accepts clients and registers/unregisters them with the manager.
+- `POST /tasks` and `PATCH /tasks/{id}` broadcast `task.created` / `task.updated` events after the database operation completes.
+- Broadcast is best-effort: if sending to a client fails, that connection is dropped from the manager.
+
 Whenever a task is created or updated, each connected client receives JSON:
 
 ```json
@@ -150,5 +157,5 @@ python -m pytest -q
 ## Trade-offs and Assumptions
 
 - WebSocket delivery is best-effort and non-durable (no replay queue for disconnected clients).
-- In-memory connection manager is suitable for single-process runtime.
+- In-memory connection manager is suitable for single-process runtime (multiple workers/instances will not share connections).
 - Authentication and authorization are out of scope.
